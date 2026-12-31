@@ -1,0 +1,29 @@
+name: pgvector sudo policy regression
+on:
+  push:
+    branches: ["tmp/ci-*"]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Regression test
+        run: bash tests/test-setup-pgvector.sh
+      - name: Verify real sudo policy
+        shell: bash
+        run: |
+          set -eu
+          sudo useradd -m ray
+          sudo sha256sum /etc/sudoers > /tmp/sudoers-before
+          sudo() {
+            if [ "$1" = tee ]; then /usr/bin/sudo "$@"; fi
+          }
+          wget() { :; }
+          git() { return 1; }
+          export -f sudo wget git
+          bash setup-pgvector.sh
+          bash setup-pgvector.sh
+          /usr/bin/sudo sha256sum -c /tmp/sudoers-before
+          /usr/bin/sudo visudo -c
+          /usr/bin/sudo -n -u ray /usr/bin/sudo -n true
+          /usr/bin/sudo -n true
